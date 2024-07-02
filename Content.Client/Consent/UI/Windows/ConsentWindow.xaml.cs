@@ -19,6 +19,7 @@ public sealed partial class ConsentWindow : FancyWindow
     [Dependency] private readonly IConfigurationManager _configManager = default!;
 
     private ButtonGroup Example1Buttons;
+    private ButtonGroup Example2Buttons;
 
     public ConsentWindow()
     {
@@ -42,6 +43,12 @@ public sealed partial class ConsentWindow : FancyWindow
         ConsentToggleExample1On.OnToggled += _ => UnsavedChanges();
         ConsentToggleExample1Off.Group = Example1Buttons;
         ConsentToggleExample1Off.OnToggled += _ => UnsavedChanges();
+
+        Example2Buttons = new ButtonGroup();
+        ConsentToggleExample2On.Group = Example2Buttons;
+        ConsentToggleExample2On.OnToggled += _ => UnsavedChanges();
+        ConsentToggleExample2Off.Group = Example2Buttons;
+        ConsentToggleExample2Off.OnToggled += _ => UnsavedChanges();
     }
 
     private PlayerConsentSettings GetSettings()
@@ -52,6 +59,11 @@ public sealed partial class ConsentWindow : FancyWindow
         if (Example1Buttons.Pressed == ConsentToggleExample1On)
         {
             toggles["Example1"] = "on";
+        }
+
+        if (Example2Buttons.Pressed == ConsentToggleExample2On)
+        {
+            toggles["Example2"] = "on";
         }
 
         return new(text, toggles);
@@ -81,6 +93,7 @@ public sealed partial class ConsentWindow : FancyWindow
         var consent = _consentManager.GetConsent();
 
         ConsentToggleExample1Off.Pressed = true;
+        ConsentToggleExample2Off.Pressed = true;
 
         ConsentFreetext.TextRope = new Rope.Leaf(consent.Freetext);
         foreach (var toggle in consent.Toggles)
@@ -88,6 +101,10 @@ public sealed partial class ConsentWindow : FancyWindow
             if (toggle.Key == "Example1" && toggle.Value == "on")
             {
                 ConsentToggleExample1On.Pressed = true;
+            }
+            else if (toggle.Key == "Example2" && toggle.Value == "on")
+            {
+                ConsentToggleExample2On.Pressed = true;
             }
             else
             {
