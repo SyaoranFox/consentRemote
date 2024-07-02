@@ -110,4 +110,6 @@ public enum LogType
     /// A player did an item-use interaction of an item they were holding onto another object.
     /// </summary>
     InteractUsing = 92,
+
+    Consent = 12489, // random high number to avoid conflict when upstream adds new log types
 }
