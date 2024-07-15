@@ -1,3 +1,4 @@
+using Content.Client.Consent.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.CCVar;
 using Content.Shared.Consent;
@@ -17,9 +18,9 @@ public sealed partial class ConsentWindow : FancyWindow
 {
     [Dependency] private readonly IClientConsentManager _consentManager = default!;
     [Dependency] private readonly IConfigurationManager _configManager = default!;
+    [Dependency] private readonly IPrototypeManager _prototypeManager = default!;
 
-    private ButtonGroup Example1Buttons;
-    private ButtonGroup Example2Buttons;
+    private List<ConsentToggleControl> ConsentToggles = new();
 
     public ConsentWindow()
     {
@@ -31,24 +32,20 @@ public sealed partial class ConsentWindow : FancyWindow
             _consentManager.UpdateConsent(GetSettings());
         };
 
-        _consentManager.OnServerDataLoaded += UpdateUi;
-        if (_consentManager.HasLoaded)
-            UpdateUi();
-
         ConsentFreetext.Placeholder = new Rope.Leaf(Loc.GetString("consent-window-freetext-placeholder"));
         ConsentFreetext.OnTextChanged += _ => UnsavedChanges();
 
-        Example1Buttons = new ButtonGroup();
-        ConsentToggleExample1On.Group = Example1Buttons;
-        ConsentToggleExample1On.OnToggled += _ => UnsavedChanges();
-        ConsentToggleExample1Off.Group = Example1Buttons;
-        ConsentToggleExample1Off.OnToggled += _ => UnsavedChanges();
+        foreach (var toggle in _prototypeManager.EnumeratePrototypes<ConsentTogglePrototype>())
+        {
+            var toggleControl = new ConsentToggleControl(toggle);
+            ConsentSettings.Children.Add(toggleControl);
+            toggleControl.OnStateChange += _ => UnsavedChanges();
+            ConsentToggles.Add(toggleControl);
+        }
 
-        Example2Buttons = new ButtonGroup();
-        ConsentToggleExample2On.Group = Example2Buttons;
-        ConsentToggleExample2On.OnToggled += _ => UnsavedChanges();
-        ConsentToggleExample2Off.Group = Example2Buttons;
-        ConsentToggleExample2Off.OnToggled += _ => UnsavedChanges();
+        _consentManager.OnServerDataLoaded += UpdateUi;
+        if (_consentManager.HasLoaded)
+            UpdateUi();
     }
 
     private PlayerConsentSettings GetSettings()
@@ -56,14 +53,9 @@ public sealed partial class ConsentWindow : FancyWindow
         var text = Rope.Collapse(ConsentFreetext.TextRope);
         var toggles = new Dictionary<ProtoId<ConsentTogglePrototype>, string>();
 
-        if (Example1Buttons.Pressed == ConsentToggleExample1On)
+        foreach (var toggleControl in ConsentToggles)
         {
-            toggles["Example1"] = "on";
-        }
-
-        if (Example2Buttons.Pressed == ConsentToggleExample2On)
-        {
-            toggles["Example2"] = "on";
+            toggles[toggleControl.ConsentToggleProtoId] = toggleControl.State;
         }
 
         return new(text, toggles);
@@ -91,24 +83,17 @@ public sealed partial class ConsentWindow : FancyWindow
     public void UpdateUi()
     {
         var consent = _consentManager.GetConsent();
-
-        ConsentToggleExample1Off.Pressed = true;
-        ConsentToggleExample2Off.Pressed = true;
-
         ConsentFreetext.TextRope = new Rope.Leaf(consent.Freetext);
-        foreach (var toggle in consent.Toggles)
+
+        foreach (var toggleControl in ConsentToggles)
         {
-            if (toggle.Key == "Example1" && toggle.Value == "on")
+            if (consent.Toggles.TryGetValue(toggleControl.ConsentToggleProtoId, out var toggle))
             {
-                ConsentToggleExample1On.Pressed = true;
-            }
-            else if (toggle.Key == "Example2" && toggle.Value == "on")
-            {
-                ConsentToggleExample2On.Pressed = true;
+                toggleControl.SetState(toggle);
             }
             else
             {
-                throw new InvalidOperationException("Invalid consent toggle");
+                toggleControl.SetState("off");
             }
         }
 
